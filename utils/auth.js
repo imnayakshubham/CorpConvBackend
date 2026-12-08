@@ -1,6 +1,6 @@
 const mongoose = require("mongoose");
 const User = require("../models/userModel");
-const { projection, PUBLIC_EMAIL_DOMAINS } = require("../constants");
+const { projection, sessionProjection, PUBLIC_EMAIL_DOMAINS } = require("../constants");
 const cacheTTL = require("../redisClient/cacheTTL");
 
 let _auth;
@@ -412,7 +412,6 @@ const getAuth = async () => {
                 user: {
                     create: {
                         after: async (user) => {
-                            console.log({ user })
                             const cache = require('../redisClient/cacheHelper');
                             const eventBus = require('./eventBus');
                             const userId = (user._id || user.id)?.toString();
@@ -553,7 +552,7 @@ const getAuth = async () => {
                     const hasCustomDomain = emailDomain.length > 0 && !PUBLIC_EMAIL_DOMAINS.has(emailDomain);
 
                     const userInfo = Object.keys(user ?? {}).reduce((acc, key) => {
-                        if (projection[key] === 1) {
+                        if (sessionProjection[key] === 1) {
                             acc[key] = user[key]
                         }
                         return acc

@@ -5,6 +5,7 @@ const { getIo } = require("../utils/socketManger")
 const cache = require("../redisClient/cacheHelper")
 const TTL = require("../redisClient/cacheTTL")
 const escapeRegex = require("../utils/escapeRegex")
+const { clampLimit } = require("../utils/pagination");
 
 
 
@@ -70,7 +71,7 @@ const createquestion = async (req, res) => {
 
 const getquestions = async (req, res) => {
     try {
-        const limit = parseInt(req.query.limit) || 10;
+        const limit = clampLimit(req.query.limit, 10);
         const cursor = req.query.cursor || null;
         const search = req.query.search || '';
         const sortBy = req.query.sortBy || 'newest';

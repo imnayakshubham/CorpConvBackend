@@ -2,7 +2,7 @@
 
 module.exports = {
     set_details: {
-        description: 'Refine the litmus title, the needs description, or the evaluation criteria.',
+        description: 'Refine the eval title, the needs description, or the evaluation criteria.',
         inputSchema: {
             type: 'object',
             properties: {

@@ -240,6 +240,7 @@ const setUsername = asyncHandler(async (req, res) => {
 
   // Mark new username as taken in Redis
   await cache.set(takenCacheKey(username), '1', TAKEN_CACHE_TTL);
+  await cache.del(cache.generateKey('user', 'info', userId.toString()));
 
   const canChangeAgain = new Date(Date.now() + CHANGE_COOLDOWN_DAYS * 86_400_000);
   return res.json({ success: true, username, canChangeAgain });

@@ -17,7 +17,6 @@ const questionRoutes = require("./routes/questionRoutes");
 const surveyRoutes = require("./routes/surveyRoutes");
 const notificationRoutes = require("./routes/notificationRoutes");
 const siteMapRoutes = require("./routes/siteMapRoutes");
-const uploadRoutes = require("./routes/uploadRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 const usernameRoutes = require("./routes/usernameRoutes");
 const bentoRoutes = require("./routes/bentoRoutes");
@@ -47,7 +46,6 @@ const {
   CONVERSATION_MAX_BODY_BYTES,
   isConversationSave,
 } = require("./config/payloadLimits");
-const path = require("path");
 const { initializeSocket, getIo } = require("./utils/socketManger");
 const notificationService = require("./utils/notificationService");
 const questionModel = require("./models/questionModel");
@@ -174,7 +172,6 @@ app.use("/api/survey", trackActivity, surveyRoutes);
 app.use("/api/survey", require('./ai/routes/hushAiRoutes'));
 app.use("/api/notification", notificationRoutes);
 app.use("/api/site_map", siteMapRoutes);
-app.use("/api/upload", uploadRoutes);
 app.use("/api/feedback", require("./routes/feedbackRoutes"));
 app.use("/api", adminRoutes);
 app.use("/api", usernameRoutes);
@@ -184,16 +181,8 @@ app.use("/api/workspace", workspaceRoutes);
 app.use("/api/poll", trackActivity, pollRoutes);
 // One variadic mount, not two app.use calls — two would run trackActivity twice per request.
 app.use("/api/litmus", trackActivity, litmusAiRoutes, litmusRoutes);
-// Companion (personal OS) — per-user-private data slice + the coach AI (Hush AI harness).
-app.use("/api/companion", require("./routes/companionRoutes"));
-app.use("/api/companion", require("./routes/companionGoalHabitRoutes"));
-app.use("/api/companion", require("./routes/companionInsightsRoutes"));
-app.use("/api/companion", require("./ai/routes/companionAiRoutes"));
 app.use("/api/conversation", trackActivity, conversationRoutes);
 app.use("/api/demo", require("./routes/demoRoutes"));
-
-// Serve uploaded files statically
-app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
 // Short link redirect for affiliate links
 const { redirectAndTrack } = require("./controllers/linksController");

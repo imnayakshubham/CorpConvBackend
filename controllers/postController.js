@@ -8,6 +8,7 @@ const { populateChildComments } = require("../utils/utils");
 const cache = require("../redisClient/cacheHelper");
 const TTL = require("../redisClient/cacheTTL");
 const { sanitizeRichText } = require("../utils/sanitize");
+const { clampLimit } = require("../utils/pagination");
 
 
 const createPost = async (req, res) => {
@@ -139,7 +140,7 @@ const updatePost = async (req, res) => {
 const fetchPosts = async (req, res) => {
     try {
         const user_id = req.query?.user_id ?? null;
-        const limit = parseInt(req.query?.limit) || 10;
+        const limit = clampLimit(req.query?.limit, 10);
         const cursor = req.query?.cursor ?? null;
         const include_comments = req.query?.include_comments === 'true';
 

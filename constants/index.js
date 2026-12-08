@@ -233,6 +233,12 @@ const projection = {
     current_plan: 1,
 };
 
+const SESSION_EXCLUDED_FIELDS = ['followers', 'followings', 'qr_config', 'usernameHistory'];
+
+const sessionProjection = Object.fromEntries(
+    Object.entries(projection).filter(([key]) => !SESSION_EXCLUDED_FIELDS.includes(key))
+);
+
 
 const PUBLIC_EMAIL_DOMAINS = new Set([
     'gmail.com', 'googlemail.com',
@@ -254,4 +260,4 @@ const PUBLIC_EMAIL_DOMAINS = new Set([
     'qq.com', '163.com', '126.com',
 ]);
 
-module.exports = { jobPostSites, verifiedLinkSources, tokenkeyName, cookieOptions, isProd, MODELS, getModelsByTask, projection, PUBLIC_EMAIL_DOMAINS }
+module.exports = { jobPostSites, verifiedLinkSources, tokenkeyName, cookieOptions, isProd, MODELS, getModelsByTask, projection, sessionProjection, PUBLIC_EMAIL_DOMAINS }

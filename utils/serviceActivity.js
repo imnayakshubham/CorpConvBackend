@@ -1,15 +1,17 @@
+const mongoose = require("mongoose");
 const cache = require("../redisClient/cacheHelper");
 
 const IDLE_THRESHOLD_MS = 13 * 60 * 1000;
 const REDIS_WRITE_INTERVAL_MS = 60 * 1000;
 const KEEPALIVE_HEADER = "x-hushwork-keepalive";
-const REDIS_HEARTBEAT_INTERVAL_MS = 24 * 60 * 60 * 1000;
+const HEARTBEAT_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const ACTIVE_KEY = cache.generateKey("service", "last_active");
 const HEARTBEAT_KEY = cache.generateKey("service", "heartbeat");
 
 let lastActiveAt = Date.now();
 let lastRedisWriteAt = 0;
 let lastRedisHeartbeatAt = 0;
+let lastMongoHeartbeatAt = 0;
 
 const recordRedisWrite = (ok) => {
     if (ok) lastRedisHeartbeatAt = Date.now();
@@ -35,8 +37,19 @@ const getRedisLastActiveAt = async () => {
 };
 
 const ensureRedisHeartbeat = async () => {
-    if (Date.now() - lastRedisHeartbeatAt < REDIS_HEARTBEAT_INTERVAL_MS) return;
-    recordRedisWrite(await cache.set(HEARTBEAT_KEY, Date.now(), 2 * REDIS_HEARTBEAT_INTERVAL_MS / 1000));
+    if (Date.now() - lastRedisHeartbeatAt < HEARTBEAT_INTERVAL_MS) return;
+    recordRedisWrite(await cache.set(HEARTBEAT_KEY, Date.now(), 2 * HEARTBEAT_INTERVAL_MS / 1000));
+};
+
+const ensureMongoHeartbeat = async () => {
+    if (Date.now() - lastMongoHeartbeatAt < HEARTBEAT_INTERVAL_MS) return;
+    if (mongoose.connection.readyState !== 1) return;
+    try {
+        await mongoose.connection.db.admin().ping();
+        lastMongoHeartbeatAt = Date.now();
+    } catch (error) {
+        console.error(`Mongo heartbeat error: ${error.message}`);
+    }
 };
 
 const markActive = (at = Date.now()) => {
@@ -50,5 +63,6 @@ module.exports = {
     getLastActiveAt,
     getRedisLastActiveAt,
     ensureRedisHeartbeat,
+    ensureMongoHeartbeat,
     markActive,
 };

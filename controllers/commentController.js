@@ -6,6 +6,7 @@ const notificationService = require("../utils/notificationService");
 const cache = require("../redisClient/cacheHelper");
 const TTL = require("../redisClient/cacheTTL");
 const { stripAllHtml } = require("../utils/sanitize");
+const { clampLimit } = require("../utils/pagination");
 
 
 
@@ -276,10 +277,11 @@ const deleteComment = async (req, res) => {
 const getPostComments = async (req, res) => {
     try {
         const { post_id } = req.params;
-        const { limit = 10, cursor } = req.query;
+        const { limit, cursor } = req.query;
+        const limitNum = clampLimit(limit, 10);
 
-        // Only cache first page (no cursor)
-        const shouldCache = !cursor;
+        // Only cache the default first page (no cursor, no custom limit)
+        const shouldCache = !cursor && !limit;
         const cacheKey = shouldCache ? cache.generateKey('comments', 'post', post_id) : null;
 
         // Try to get from cache for first page
@@ -304,7 +306,6 @@ const getPostComments = async (req, res) => {
             query._id = { $lt: cursor };
         }
 
-        const limitNum = parseInt(limit);
         const comments = await Comment.find(query)
             .sort({ createdAt: -1 })
             .limit(limitNum + 1)
@@ -349,10 +350,11 @@ const getPostComments = async (req, res) => {
 const getCommentReplies = async (req, res) => {
     try {
         const { comment_id } = req.params;
-        const { limit = 5, cursor } = req.query;
+        const { limit, cursor } = req.query;
+        const limitNum = clampLimit(limit, 5);
 
-        // Only cache first page (no cursor)
-        const shouldCache = !cursor;
+        // Only cache the default first page (no cursor, no custom limit)
+        const shouldCache = !cursor && !limit;
         const cacheKey = shouldCache ? cache.generateKey('comments', 'replies', comment_id) : null;
 
         // Try to get from cache for first page
@@ -376,7 +378,6 @@ const getCommentReplies = async (req, res) => {
             query._id = { $lt: cursor };
         }
 
-        const limitNum = parseInt(limit);
         const replies = await Comment.find(query)
             .sort({ createdAt: -1 })
             .limit(limitNum + 1)

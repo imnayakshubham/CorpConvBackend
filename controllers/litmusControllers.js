@@ -75,7 +75,7 @@ async function saveNewLitmus(fields, req) {
 const createLitmus = async (req, res) => {
     try {
         const litmus = await saveNewLitmus(req.body, req);
-        return ok(res, safeLitmus(litmus), 'Litmus created', 201);
+        return ok(res, safeLitmus(litmus), 'Eval created', 201);
     } catch (error) {
         console.error('createLitmus error:', error);
         return fail(res, 500, 'Something went wrong');
@@ -91,7 +91,7 @@ const quickCreateLitmus = async (req, res) => {
         }
 
         const litmus = await saveNewLitmus(brief, req);
-        return ok(res, safeLitmus(litmus), 'Litmus created', 201);
+        return ok(res, safeLitmus(litmus), 'Eval created', 201);
     } catch (error) {
         console.error('quickCreateLitmus error:', error);
         return fail(res, 500, 'Something went wrong');
@@ -101,7 +101,7 @@ const quickCreateLitmus = async (req, res) => {
 const editLitmus = async (req, res) => {
     try {
         const litmus = await findByRef(req.params.ref).select('+pins');
-        if (!litmus) return fail(res, 404, 'Litmus not found');
+        if (!litmus) return fail(res, 404, 'Eval not found');
         if (!isOwner(litmus, req)) return fail(res, 403, 'Only the creator can edit this litmus');
 
         const {
@@ -113,7 +113,7 @@ const editLitmus = async (req, res) => {
         // and response limits stay editable so a leaked code can be revoked without taking
         // the link down.
         if (litmus.status === 'published' && CONTENT_FIELDS.some((f) => req.body[f] !== undefined)) {
-            return fail(res, 409, 'Unpublish this litmus before editing its questions or criteria');
+            return fail(res, 409, 'Unpublish this eval before editing its questions or criteria');
         }
 
         if (title !== undefined) litmus.title = title;
@@ -154,13 +154,13 @@ const editLitmus = async (req, res) => {
 
         if (status !== undefined) {
             if (status === 'published' && (litmus.questions?.length || 0) < 2) {
-                return fail(res, 409, 'A litmus needs at least 2 questions to publish');
+                return fail(res, 409, 'An eval needs at least 2 questions to publish');
             }
             litmus.status = status;
         }
 
         await litmus.save();
-        return ok(res, safeLitmus(litmus), 'Litmus saved');
+        return ok(res, safeLitmus(litmus), 'Eval saved');
     } catch (error) {
         console.error('editLitmus error:', error);
         return fail(res, 500, 'Something went wrong');
@@ -194,7 +194,7 @@ const listLitmus = async (req, res) => {
             m.new_responses = await LitmusSubmission.countDocuments({ litmus_id: m._id, createdAt: { $gt: since } });
         }));
 
-        return ok(res, { litmus: items, nextCursor, hasMore }, 'Litmus fetched');
+        return ok(res, { litmus: items, nextCursor, hasMore }, 'Eval fetched');
     } catch (error) {
         console.error('listLitmus error:', error);
         return fail(res, 500, 'Something went wrong');
@@ -205,14 +205,14 @@ const listLitmus = async (req, res) => {
 const getLitmusOwner = async (req, res) => {
     try {
         const litmus = await findByRef(req.params.ref).select('+pins').lean();
-        if (!litmus) return fail(res, 404, 'Litmus not found');
+        if (!litmus) return fail(res, 404, 'Eval not found');
         if (!isOwner(litmus, req)) return fail(res, 403, 'Not authorized');
 
         const decryptedPins = decryptCodes(litmus.pins);
         delete litmus.pins;
         litmus.pins = decryptedPins;
         litmus.submission_count = litmus.submission_count || 0;
-        return ok(res, litmus, 'Litmus fetched');
+        return ok(res, litmus, 'Eval fetched');
     } catch (error) {
         console.error('getLitmusOwner error:', error);
         return fail(res, 500, 'Something went wrong');
@@ -223,16 +223,16 @@ const getLitmusOwner = async (req, res) => {
 const getLitmusPublic = async (req, res) => {
     try {
         const litmus = await findByRef(req.params.slug).lean();
-        if (!litmus) return fail(res, 404, 'Litmus not found');
+        if (!litmus) return fail(res, 404, 'Eval not found');
 
         const owner = isOwner(litmus, req);
 
         // Drafts/archived are not publicly viewable (only the creator can preview via owner route).
-        if (litmus.status !== 'published' && !owner) return fail(res, 404, 'Litmus not found');
+        if (litmus.status !== 'published' && !owner) return fail(res, 404, 'Eval not found');
 
         // Hold the questions back until the access code is verified.
         const locked = !!litmus.pin_enabled && !owner;
-        return ok(res, publicView(litmus, litmus.submission_count, locked), 'Litmus fetched');
+        return ok(res, publicView(litmus, litmus.submission_count, locked), 'Eval fetched');
     } catch (error) {
         console.error('getLitmusPublic error:', error);
         return fail(res, 500, 'Something went wrong');
@@ -242,8 +242,8 @@ const getLitmusPublic = async (req, res) => {
 const verifyPin = async (req, res) => {
     try {
         const litmus = await findByRef(req.params.slug).select('+pins');
-        if (!litmus) return fail(res, 404, 'Litmus not found');
-        if (!litmus.pin_enabled) return fail(res, 400, 'This litmus is not PIN protected');
+        if (!litmus) return fail(res, 404, 'Eval not found');
+        if (!litmus.pin_enabled) return fail(res, 400, 'This eval is not PIN protected');
 
         const valid = await litmusAccessCode(req.body.pin, { pins: litmus.pins });
         if (!valid) return fail(res, 401, 'Invalid PIN');
@@ -261,13 +261,13 @@ const verifyPin = async (req, res) => {
 const submitLitmus = async (req, res) => {
     try {
         const litmus = await findByRef(req.params.slug).select('+pins');
-        if (!litmus) return fail(res, 404, 'Litmus not found');
+        if (!litmus) return fail(res, 404, 'Eval not found');
 
         const { accepting_responses, closed_reason } = computeAccepting(litmus, litmus.submission_count);
         if (!accepting_responses) {
-            const msg = closed_reason === 'full' ? 'This litmus has reached its response limit'
-                : closed_reason === 'ended' ? 'This litmus is closed'
-                    : 'This litmus is not accepting responses';
+            const msg = closed_reason === 'full' ? 'This eval has reached its response limit'
+                : closed_reason === 'ended' ? 'This eval is closed'
+                    : 'This eval is not accepting responses';
             return fail(res, 403, msg);
         }
 
@@ -314,7 +314,7 @@ const submitLitmus = async (req, res) => {
 const getSubmissions = async (req, res) => {
     try {
         const litmus = await findByRef(req.params.ref).lean();
-        if (!litmus) return fail(res, 404, 'Litmus not found');
+        if (!litmus) return fail(res, 404, 'Eval not found');
         if (!isOwner(litmus, req)) return fail(res, 403, 'Not authorized');
 
         const submissions = await LitmusSubmission.find({ litmus_id: litmus._id })
@@ -355,7 +355,7 @@ const reEvaluateSubmission = async (req, res) => {
             return fail(res, 403, 'Not authorized');
         }
         const litmus = await Litmus.findById(submission.litmus_id).lean();
-        if (!litmus) return fail(res, 404, 'Litmus not found');
+        if (!litmus) return fail(res, 404, 'Eval not found');
 
         const evaluation = await evaluateSubmission(litmus, submission);
         return ok(res, { evaluation }, 'Submission re-evaluated');
@@ -370,9 +370,9 @@ const reEvaluateSubmission = async (req, res) => {
 const regenerateLitmus = async (req, res) => {
     try {
         const litmus = await findByRef(req.params.ref);
-        if (!litmus) return fail(res, 404, 'Litmus not found');
+        if (!litmus) return fail(res, 404, 'Eval not found');
         if (!isOwner(litmus, req)) return fail(res, 403, 'Not authorized');
-        if (litmus.status === 'published') return fail(res, 409, 'Unpublish this litmus before regenerating its questions');
+        if (litmus.status === 'published') return fail(res, 409, 'Unpublish this eval before regenerating its questions');
 
         await generateQuestions(litmus.toObject());
         const updated = await Litmus.findById(litmus._id).lean();
@@ -387,7 +387,7 @@ const regenerateLitmus = async (req, res) => {
 const duplicateLitmus = async (req, res) => {
     try {
         const source = await findByRef(req.params.ref).lean();
-        if (!source) return fail(res, 404, 'Litmus not found');
+        if (!source) return fail(res, 404, 'Eval not found');
         if (!isOwner(source, req)) return fail(res, 403, 'Not authorized');
 
         const copy = new Litmus({
@@ -402,7 +402,7 @@ const duplicateLitmus = async (req, res) => {
             generation_status: 'ready',
         });
         await copy.save();
-        return ok(res, safeLitmus(copy), 'Litmus duplicated', 201);
+        return ok(res, safeLitmus(copy), 'Eval duplicated', 201);
     } catch (error) {
         console.error('duplicateLitmus error:', error);
         return fail(res, 500, 'Something went wrong');
@@ -412,12 +412,12 @@ const duplicateLitmus = async (req, res) => {
 const deleteLitmus = async (req, res) => {
     try {
         const litmus = await findByRef(req.params.ref);
-        if (!litmus) return fail(res, 404, 'Litmus not found');
+        if (!litmus) return fail(res, 404, 'Eval not found');
         if (!isOwner(litmus, req)) return fail(res, 403, 'Only the creator can delete this litmus');
 
         litmus.access = false;
         await litmus.save();
-        return ok(res, null, 'Litmus deleted');
+        return ok(res, null, 'Eval deleted');
     } catch (error) {
         console.error('deleteLitmus error:', error);
         return fail(res, 500, 'Something went wrong');

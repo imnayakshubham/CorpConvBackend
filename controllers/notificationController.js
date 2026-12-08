@@ -1,10 +1,11 @@
 const Notification = require("../models/notificationModel");
+const { clampLimit } = require("../utils/pagination");
 
 const getNotifications = async (req, res) => {
   try {
     const receiverId = req.user._id;
     const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 20;
+    const limit = clampLimit(req.query.limit, 20);
     const skip = (page - 1) * limit;
 
     const [notifications, total, unreadCount] = await Promise.all([

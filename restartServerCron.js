@@ -5,6 +5,7 @@ const {
     getLastActiveAt,
     getRedisLastActiveAt,
     ensureRedisHeartbeat,
+    ensureMongoHeartbeat,
     markActive,
 } = require("./utils/serviceActivity")
 
@@ -41,6 +42,7 @@ const msUntilIdle = () => getLastActiveAt() + IDLE_THRESHOLD_MS - Date.now()
 async function tick() {
     try {
         await ensureRedisHeartbeat()
+        await ensureMongoHeartbeat()
         if (msUntilIdle() > 0) return
 
         const redisLastActiveAt = await getRedisLastActiveAt()

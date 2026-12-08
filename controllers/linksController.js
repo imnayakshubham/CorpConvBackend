@@ -4,7 +4,6 @@ const ActivityEvent = require('../models/activityEventModel');
 const Category = require('../models/categoryModel');
 const Click = require('../models/clickModel');
 const Referral = require('../models/referralModel');
-const { getIo } = require('../utils/socketManger');
 const axios = require("axios");
 const { load } = require("cheerio");
 const { isVerifiedSource, randomIdGenerator } = require('../utils/utils');
@@ -61,20 +60,6 @@ const removeLinkFromCacheLists = async (keys, linkId) => {
             const filtered = data.filter(l => l._id.toString() !== linkId.toString());
             if (filtered.length !== data.length) {
                 await cache.set(key, filtered, TTL.LINKS_LIST);
-            }
-        }
-    }));
-};
-
-// Update specific fields on a link in each cached list (preserves populated data)
-const updateFieldsInCacheLists = async (keys, linkId, updates) => {
-    await Promise.all(keys.map(async (key) => {
-        const data = await cache.get(key);
-        if (data && Array.isArray(data)) {
-            const index = data.findIndex(l => l._id.toString() === linkId.toString());
-            if (index !== -1) {
-                Object.assign(data[index], updates);
-                await cache.set(key, data, TTL.LINKS_LIST);
             }
         }
     }));
@@ -201,8 +186,6 @@ const createLink = asyncHandler(async (req, res) => {
         ]);
 
         if (linkData) {
-            const io = getIo();
-            io.emit('listen_link_creation', linkData);
             ActivityEvent.create({ userId: req.user._id, eventType: 'link_created' }).catch(() => {});
 
             return res.status(201).json({
@@ -394,9 +377,6 @@ const updateLink = asyncHandler(async (req, res) => {
         }
 
         if (link) {
-            const io = getIo();
-            io.emit('listen_link_update', link);
-
             return res.status(200).json({
                 status: 'Success',
                 data: link,
@@ -476,8 +456,6 @@ const likeDislikeLink = asyncHandler(async (req, res) => {
         const link = await Link.findById(req.body.link_id);
 
         if (link) {
-            const io = getIo();
-
             if (link.liked_by.includes(req.user._id)) {
                 const linkData = await Link.findByIdAndUpdate(
                     req.body.link_id,
@@ -488,8 +466,6 @@ const likeDislikeLink = asyncHandler(async (req, res) => {
                 // Update cached lists with new liked_by data
                 const cacheKeys = getLinkCacheKeys(link.posted_by, linkData.category);
                 await updateLinkInCacheLists(cacheKeys, linkData);
-
-                io.emit('listen_link_like', linkData);
 
                 if (linkData) {
                     return res.status(200).json({
@@ -508,8 +484,6 @@ const likeDislikeLink = asyncHandler(async (req, res) => {
                 // Update cached lists with new liked_by data
                 const cacheKeys = getLinkCacheKeys(link.posted_by, linkData.category);
                 await updateLinkInCacheLists(cacheKeys, linkData);
-
-                io.emit('listen_link_like', linkData);
 
                 if (linkData) {
                     return res.status(200).json({
@@ -540,8 +514,6 @@ const bookmarkLink = asyncHandler(async (req, res) => {
         const link = await Link.findById(req.body.link_id);
 
         if (link) {
-            const io = getIo();
-
             if (link.bookmarked_by.includes(req.user._id)) {
                 const linkData = await Link.findByIdAndUpdate(
                     req.body.link_id,
@@ -552,8 +524,6 @@ const bookmarkLink = asyncHandler(async (req, res) => {
                 // Update cached lists with new bookmarked_by data
                 const cacheKeys = getLinkCacheKeys(link.posted_by, linkData.category);
                 await updateLinkInCacheLists(cacheKeys, linkData);
-
-                io.emit('listen_link_bookmark', linkData);
 
                 if (linkData) {
                     return res.status(200).json({
@@ -578,8 +548,6 @@ const bookmarkLink = asyncHandler(async (req, res) => {
                 // Update cached lists with new bookmarked_by data
                 const cacheKeys = getLinkCacheKeys(link.posted_by, linkData.category);
                 await updateLinkInCacheLists(cacheKeys, linkData);
-
-                io.emit('listen_link_bookmark', linkData);
 
                 if (linkData) {
                     return res.status(200).json({
@@ -685,15 +653,6 @@ const trackLinkView = asyncHandler(async (req, res) => {
             });
         }
 
-        // Optimistic cache update
-        const cacheKeys = getLinkCacheKeys(link.posted_by, link.category);
-        await updateFieldsInCacheLists(cacheKeys, link._id, { view_count: link.view_count });
-
-        if (link.is_affiliate_link) {
-            const affiliateCacheKeys = getAffiliateCacheKeys(link.posted_by, link.category);
-            await updateFieldsInCacheLists(affiliateCacheKeys, link._id, { view_count: link.view_count });
-        }
-
         return res.status(200).json({
             status: 'Success',
             data: { view_count: link.view_count },
@@ -733,15 +692,6 @@ const trackLinkClick = asyncHandler(async (req, res) => {
                 message: 'Link not found',
                 data: null
             });
-        }
-
-        // Optimistic cache update
-        const cacheKeys = getLinkCacheKeys(link.posted_by, link.category);
-        await updateFieldsInCacheLists(cacheKeys, link._id, { click_count: link.click_count });
-
-        if (link.is_affiliate_link) {
-            const affiliateCacheKeys = getAffiliateCacheKeys(link.posted_by, link.category);
-            await updateFieldsInCacheLists(affiliateCacheKeys, link._id, { click_count: link.click_count });
         }
 
         return res.status(200).json({
@@ -940,9 +890,6 @@ const createAffiliateLink = asyncHandler(async (req, res) => {
         ]);
 
         if (linkData) {
-            const io = getIo();
-            io.emit('listen_link_creation', linkData);
-
             return res.status(201).json({
                 status: 'Success',
                 data: linkData,
@@ -1140,9 +1087,6 @@ const updateAffiliateLink = asyncHandler(async (req, res) => {
         }
 
         if (link) {
-            const io = getIo();
-            io.emit('listen_link_update', link);
-
             return res.status(200).json({
                 status: 'Success',
                 data: link,
@@ -1211,22 +1155,7 @@ const redirectAndTrack = asyncHandler(async (req, res) => {
             );
         }
 
-        // Increment click_count on the link
-        const updatedLink = await Link.findByIdAndUpdate(
-            link._id,
-            { $inc: { click_count: 1 } },
-            { new: true }
-        );
-
-        if (updatedLink) {
-            const cacheKeys = getLinkCacheKeys(updatedLink.posted_by, updatedLink.category);
-            await updateFieldsInCacheLists(cacheKeys, updatedLink._id, { click_count: updatedLink.click_count });
-
-            if (updatedLink.is_affiliate_link) {
-                const affiliateCacheKeys = getAffiliateCacheKeys(updatedLink.posted_by, updatedLink.category);
-                await updateFieldsInCacheLists(affiliateCacheKeys, updatedLink._id, { click_count: updatedLink.click_count });
-            }
-        }
+        await Link.updateOne({ _id: link._id }, { $inc: { click_count: 1 } });
 
         return res.redirect(302, link.link_data.url);
     } catch (error) {

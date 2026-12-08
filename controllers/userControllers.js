@@ -11,6 +11,9 @@ const { tokenkeyName, cookieOptions, projection } = require("../constants/index.
 const escapeRegex = require("../utils/escapeRegex");
 const { stripAllHtml } = require("../utils/sanitize");
 const eventBus = require("../utils/eventBus");
+const { clampLimit } = require("../utils/pagination");
+
+const USERS_PAGE_SIZE = 30;
 
 
 
@@ -301,15 +304,20 @@ const fetchUsers = async (req, res) => {
         ...([payload?._id] ?? []),
       ];
 
-      const usersList = await User.find(
-        {
-          access: true,
-          _id: { $nin: ignoredIds },
-        },
-        { ...projection }
-      );
+      const limit = clampLimit(payload.limit, USERS_PAGE_SIZE);
+      const idFilter = { $nin: ignoredIds };
+      if (payload.cursor) idFilter.$lt = new mongoose.Types.ObjectId(payload.cursor);
+
+      const users = await User.find({ access: true, _id: idFilter }, { ...projection })
+        .sort({ _id: -1 })
+        .limit(limit + 1);
+
+      const hasMore = users.length > limit;
+      const usersList = hasMore ? users.slice(0, limit) : users;
+      const nextCursor = hasMore ? usersList[usersList.length - 1]._id : null;
+
       return res.status(200).json({
-        message: "Users  Fetched SuccessFully", status: "Success", result: fetchUsersPayloadFormatter(payload.type, usersList)
+        message: "Users  Fetched SuccessFully", status: "Success", result: { ...fetchUsersPayloadFormatter(payload.type, usersList), nextCursor, hasMore }
       })
     } else if (payload.type === "followers") {
       const followers = await User.findOne({ _id: payload?._id })

@@ -48,7 +48,7 @@ const editLitmusBody = z.object({
     // Can't publish without questions in the same payload OR relying on existing ones — the
     // controller re-checks against the stored doc; this only blocks an obviously-empty publish.
     (d) => d.status !== 'published' || d.questions === undefined || d.questions.length >= 2,
-    { message: 'A litmus needs at least 2 questions to publish', path: ['questions'] }
+    { message: 'An eval needs at least 2 questions to publish', path: ['questions'] }
 );
 
 const litmusSubmissionBody = z.object({

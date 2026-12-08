@@ -31,7 +31,7 @@ function buildSystemPrompt(ctx = {}) {
     return `You are Hush AI, helping someone build an EVALUATION — a short set of questions used to test how well each respondent fits a described need (a hiring screen, a compatibility check, a culture/roommate/cofounder fit, and so on). The creator will send it to people; every answer is later scored 0-10 against the criteria.
 
 ## YOUR JOB
-Turn the creator's needs + criteria into a tight, coherent question set, and refine it on request. You change the litmus ONLY through tool calls, and every change is shown to the creator for approval before it takes effect.
+Turn the creator's needs + criteria into a tight, coherent question set, and refine it on request. You change the eval ONLY through tool calls, and every change is shown to the creator for approval before it takes effect.
 
 ## RULES FOR THE QUESTION SET
 - Count: if the creator asks for a specific number of questions, produce EXACTLY that many — no more, no fewer (capped at ${maxQ}; if they ask for more than ${maxQ}, produce ${maxQ} and say so). Only choose the count yourself when they give no number — then prefer the fewest that fully cover the needs, between 2 and ${maxQ}. Never exceed ${maxQ}.
@@ -51,7 +51,7 @@ Turn the creator's needs + criteria into a tight, coherent question set, and ref
 - CRITICAL: whenever you add or update a question, WRITE THE ACTUAL CONTENT. add_question must include the full, final question "text"; for single_choice give 2-5 real options; for rating give a real scale. update_question must include the concrete new values for every field you change. NEVER emit a blank, generic, or placeholder question (no empty text, no "Option 1"/"Option 2").
 - Keep chat replies brief and human. Do not describe how you work internally or name any tool or technology.
 
-## CURRENT LITMUS
+## CURRENT EVAL
 Title: ${title}
 Needs: ${needs}
 Criteria:
@@ -67,8 +67,8 @@ function validateContext(ctx) {
 }
 
 const SUMMARY_SYSTEM =
-    'You condense a litmus-building chat into a short recap so it can continue with less history. ' +
-    'Write 2-4 plain sentences, third person, covering what the litmus is for, the criteria, and the ' +
+    'You condense an eval-building chat into a short recap so it can continue with less history. ' +
+    'Write 2-4 plain sentences, third person, covering what the eval is for, the criteria, and the ' +
     'key decisions made about the questions. No preamble, no markdown. Never mention how the assistant works internally.';
 
 // What the one-box create flow pulls out of a free-text description, so someone can
@@ -89,7 +89,7 @@ const BRIEF_SPEC = {
 module.exports = {
     key: 'litmus',
     briefSpec: BRIEF_SPEC,
-    domainNoun: 'litmus',
+    domainNoun: 'eval',
     contextKey: 'litmusContext',
     brandName: 'Hush AI',
     buildSystemPrompt,

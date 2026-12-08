@@ -45,7 +45,6 @@
 //     summarizer       role summary  refreshRollingSummary()    no tools   1, background
 //   outside the chat path (not plugins, no tool loop)
 //     litmus evaluator  role critic  runners/litmusEvaluator.js
-//     journal reflector role extract runners/reflectJournal.js
 //
 // Roles are logical, not models: adapter/registry.js maps each to "<provider>:<modelId>"
 // from AGENT_* env, so swapping providers touches no callsite here.

@@ -27,6 +27,8 @@ const fetchUsersBody = z.object({
   type: z.enum(['all_users', 'followers', 'pending_followings', 'followings']),
   _id: mongoId.optional(),
   loggedIn: z.boolean().optional(),
+  cursor: mongoId.optional(),
+  limit: z.number().int().min(1).optional(),
 }).strict();
 
 const sendFollowRequestBody = z.object({

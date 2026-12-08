@@ -1,6 +1,6 @@
 # `ai/` — the Hush AI backend
 
-Everything AI lives here. The layers below `agents/` know nothing about surveys, companions,
+Everything AI lives here. The layers below `agents/` know nothing about surveys
 or litmus; a new feature plugs in by adding one file per layer and changing nothing else.
 
 ## Layout
@@ -12,8 +12,8 @@ or litmus; a new feature plugs in by adding one file per layer and changing noth
 | `adapter/` | The engine seam. `port.js` is the contract; only `vercelAdapter.js` and `registry.js` import the AI SDK. Swap frameworks via `AGENT_ENGINE`. |
 | `orchestrator/` | `orchestrator.js` (supervisor + multi-agent build pipeline) and `routeFactory.js` (plugin → Express handlers). |
 | `tools/` | One directory per feature, plus `shared/`. Tool definitions only. |
-| `agents/` | The `FeaturePlugin`s: `survey.js`, `companion.js`, `litmus.js`. |
-| `runners/` | One-shot `engine.complete()` calls — litmus scoring, journal reflection. Not plugins, no tool loop. |
+| `agents/` | The `FeaturePlugin`s: `survey.js`, `litmus.js`. |
+| `runners/` | One-shot `engine.complete()` calls — litmus scoring. Not plugins, no tool loop. |
 | `controllers/` `routes/` `middleware/` `models/` `scripts/` | The HTTP and persistence surface: thin shims, route stacks, the quota gate, the conversation schema, the monthly quota cron. |
 
 ## The invariant
@@ -49,7 +49,6 @@ tools** — every other one is one-shot text in, text out via `engine.complete()
 | **primary loop** | `primary` | `orchestrator.js` `streamEditLoop()` | **yes** | 1 stream, ≤`MAX_STEPS` |
 | summarizer | `summary` → `summaryFallback` | `orchestrator.js` `refreshRollingSummary()` (background) and `handleSummarize()` (endpoint) | no | 1, on `onEnd` |
 | litmus evaluator | `critic` (`EVAL_ROLE`) | `runners/litmusEvaluator.js` | no | outside the chat path |
-| journal reflector | `extract` | `runners/reflectJournal.js` | no | outside the chat path |
 
 ### Model roles
 
@@ -60,25 +59,24 @@ primary), `critic` (`AGENT_CRITIC`, defaults to fast), `summary` (`AGENT_SUMMARY
 
 ### Tools
 
-34 definitions. 31 mutate; the 3 that don't are `web_search` and the two distinct
-`suggest_followups` (survey's and litmus's). That 1-of-34 with an `execute` is the invariant above.
+25 definitions. 22 mutate; the 3 that don't are `web_search` and the two distinct
+`suggest_followups` (survey's and litmus's). That 1-of-25 with an `execute` is the invariant above.
 
 | Plugin | Tools | Breakdown |
 |---|---|---|
 | survey | 19 | 10 `fields.js`, 6 `structure.js`, `generate_survey`, `suggest_followups`, `web_search` |
-| companion | 9 | 3 `capture.js`, 3 `tasks.js`, 3 `direction.js` |
 | litmus | 6 | 4 `questions.js`, `set_details`, `suggest_followups` |
 
 ### Plugin capability matrix
 
-The fan-out pipeline exists, but only survey uses it. That is why `litmus.js` and `companion.js`
-are under 90 lines each.
+The fan-out pipeline exists, but only survey uses it. That is why `litmus.js`
+is under 90 lines.
 
-| | survey | litmus | companion |
-|---|---|---|---|
-| supplies `planner`/`worker`/`critic` | yes | no | no |
-| can take the build path | yes | no (`wantsLargeBuild: () => false`) | no (same) |
-| sets `webSearchToolName` | yes | no | no |
+| | survey | litmus |
+|---|---|---|
+| supplies `planner`/`worker`/`critic` | yes | no |
+| can take the build path | yes | no (`wantsLargeBuild: () => false`) |
+| sets `webSearchToolName` | yes | no |
 
 ### Cost shape
 
